@@ -40,7 +40,7 @@ router.get('/levels', requireAuth, (req, res) => {
 router.get('/levels/:userId', requireAuth, (req, res) => {
     const userId = Number(req.params.userId);
     const authedId = Number(req.auth.sub);
-    if (userId !== authedId) return res.status(403).json({ error: 'Forbidden' });
+    if (userId !== authedId) return res.status(403).json({ error: '볼 수 없는 정보예요.' });
     return getLevelsForUser(userId, res);
 });
 
@@ -60,14 +60,14 @@ router.post('/submit', requireAuth, (req, res) => {
         function (err) {
             if (err) {
                 console.error('Progress save error:', err);
-                return res.status(500).json({ error: 'Failed to save progress' });
+                return res.status(500).json({ error: '학습 기록을 저장하지 못했어요.' });
             }
 
             const reward = isCleared ? 50 : 0;
 
             const finish = () => {
                 db.get('SELECT gold FROM users WHERE id = ?', [userId], (err2, row) => {
-                    if (err2 || !row) return res.status(500).json({ error: 'Failed to load gold.' });
+                    if (err2 || !row) return res.status(500).json({ error: '골드를 불러오지 못했어요.' });
                     res.json({
                         success: true,
                         message: isCleared ? 'Level Cleared!' : 'Try Again!',
@@ -80,7 +80,7 @@ router.post('/submit', requireAuth, (req, res) => {
             if (!reward) return finish();
 
             db.run('UPDATE users SET gold = gold + ? WHERE id = ?', [reward, userId], (err3) => {
-                if (err3) return res.status(500).json({ error: 'Failed to update gold.' });
+                if (err3) return res.status(500).json({ error: '골드를 저장하지 못했어요.' });
                 finish();
             });
         }
@@ -97,7 +97,7 @@ router.get('/:id', requireAuth, (req, res) => {
             return res.status(500).json({ error: err.message });
         }
         if (!row) {
-            return res.status(404).json({ error: 'Quiz not found.' });
+            return res.status(404).json({ error: '문제를 찾을 수 없어요.' });
         }
 
         const quiz = {

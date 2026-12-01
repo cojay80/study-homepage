@@ -10,7 +10,7 @@
     "backup": "node scripts/backup-db.js",
     "gemini:list-models": "node scripts/gemini-list-models.js",
     "gemini:recommend": "node scripts/gemini-recommend-models.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/*.test.js"
   },
   "keywords": [],
   "author": "",

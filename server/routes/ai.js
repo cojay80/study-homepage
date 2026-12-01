@@ -164,7 +164,7 @@ router.get('/status', requireAuth, async (req, res) => {
         });
     } catch (err) {
         console.error('AI status error:', err);
-        res.status(500).json({ error: 'Failed to fetch status.' });
+        res.status(500).json({ error: '상태를 불러오지 못했어요.' });
     }
 });
 
@@ -179,7 +179,7 @@ router.get('/capabilities', requireAuth, (req, res) => {
 // Get Korean meanings for a list of English words (cached per-day; costs 1 small Gemini call for missing words)
 router.post('/word-meanings', requireAuth, async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY is not set.' });
+    if (!apiKey) return res.status(500).json({ error: 'AI 설정이 아직 안 되어 있어요. (GEMINI_API_KEY)' });
 
     const userId = Number(req.auth.sub);
     const day = localDayString();
@@ -280,13 +280,13 @@ router.post('/word-meanings', requireAuth, async (req, res) => {
         return res.json({ day, items: responseItems });
     } catch (err) {
         console.error('word-meanings error:', err);
-        return res.status(500).json({ error: 'Failed to fetch meanings.' });
+        return res.status(500).json({ error: '단어 뜻을 불러오지 못했어요.' });
     }
 });
 
 router.post('/english-chat', requireAuth, async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY is not set.' });
+    if (!apiKey) return res.status(500).json({ error: 'AI 설정이 아직 안 되어 있어요. (GEMINI_API_KEY)' });
 
     try {
         const userId = Number(req.auth.sub);
@@ -294,7 +294,7 @@ router.post('/english-chat', requireAuth, async (req, res) => {
         const turnsUsedToday = await getTurnsUsedToday(userId);
         const allowedTurns = settings.dailyLimitMinutes * settings.turnsPerMinute;
         if (turnsUsedToday >= allowedTurns) {
-            return res.status(429).json({ error: 'Daily limit reached.' });
+            return res.status(429).json({ error: '오늘 대화는 여기까지예요. 내일 또 만나요!' });
         }
 
         const difficulty = String(req.body?.difficulty || 'elementary').toLowerCase();
@@ -342,17 +342,17 @@ router.post('/english-chat', requireAuth, async (req, res) => {
             `INSERT INTO ai_messages (user_id, role, text, difficulty) VALUES (?, 'user', ?, ?)`,
             [userId, text, difficulty],
             (err) => {
-                if (err) return res.status(500).json({ error: 'Failed to save message.' });
+                if (err) return res.status(500).json({ error: '대화를 저장하지 못했어요.' });
 
                 db.run(
                     `INSERT INTO ai_messages (user_id, role, text, difficulty) VALUES (?, 'assistant', ?, ?)`,
                     [userId, replyText, difficulty],
                     (err2) => {
-                        if (err2) return res.status(500).json({ error: 'Failed to save message.' });
+                        if (err2) return res.status(500).json({ error: '대화를 저장하지 못했어요.' });
 
                         const finish = () => {
                             db.get('SELECT gold FROM users WHERE id = ?', [userId], (err3, row) => {
-                                if (err3 || !row) return res.status(500).json({ error: 'Failed to load gold.' });
+                                if (err3 || !row) return res.status(500).json({ error: '골드를 불러오지 못했어요.' });
                                 return res.json({
                                     replyText,
                                     turnsUsedToday: nextTurnsUsed,
@@ -377,7 +377,7 @@ router.post('/english-chat', requireAuth, async (req, res) => {
 
                         if (!awardedGold) return finish();
                         db.run('UPDATE users SET gold = gold + ? WHERE id = ?', [awardedGold, userId], (err4) => {
-                            if (err4) return res.status(500).json({ error: 'Failed to update gold.' });
+                            if (err4) return res.status(500).json({ error: '골드를 저장하지 못했어요.' });
                             finish();
                         });
                     }
@@ -386,13 +386,13 @@ router.post('/english-chat', requireAuth, async (req, res) => {
         );
     } catch (err) {
         console.error('Gemini english-chat error:', err);
-        return res.status(500).json({ error: 'Failed to process request.' });
+        return res.status(500).json({ error: '요청을 처리하지 못했어요. 다시 해 주세요.' });
     }
 });
 
 router.post('/english-talk', requireAuth, upload.single('audio'), async (req, res) => {
     const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) return res.status(500).json({ error: 'OPENAI_API_KEY is not set.' });
+    if (!apiKey) return res.status(500).json({ error: 'AI 설정이 아직 안 되어 있어요. (OPENAI_API_KEY)' });
 
     const openai = new OpenAI({ apiKey });
 
@@ -402,7 +402,7 @@ router.post('/english-talk', requireAuth, upload.single('audio'), async (req, re
         const turnsUsedToday = await getTurnsUsedToday(userId);
         const allowedTurns = settings.dailyLimitMinutes * settings.turnsPerMinute;
         if (turnsUsedToday >= allowedTurns) {
-            return res.status(429).json({ error: 'Daily limit reached.' });
+            return res.status(429).json({ error: '오늘 대화는 여기까지예요. 내일 또 만나요!' });
         }
 
         const difficulty = (req.body.difficulty || 'elementary').toLowerCase();
@@ -412,7 +412,7 @@ router.post('/english-talk', requireAuth, upload.single('audio'), async (req, re
         if (transcriptText.length > 600) return res.status(400).json({ error: 'text is too long.' });
 
         if (!transcriptText) {
-            if (!req.file) return res.status(400).json({ error: 'Provide either `text` or an `audio` file.' });
+            if (!req.file) return res.status(400).json({ error: '말하거나 글을 입력해 주세요.' });
 
             const transcription = await openai.audio.transcriptions.create({
                 file: await OpenAI.toFile(req.file.buffer, req.file.originalname || 'audio.webm'),
@@ -458,17 +458,17 @@ router.post('/english-talk', requireAuth, upload.single('audio'), async (req, re
             `INSERT INTO ai_messages (user_id, role, text, difficulty) VALUES (?, 'user', ?, ?)`,
             [userId, transcriptText, difficulty],
             (err) => {
-                if (err) return res.status(500).json({ error: 'Failed to save message.' });
+                if (err) return res.status(500).json({ error: '대화를 저장하지 못했어요.' });
 
                 db.run(
                     `INSERT INTO ai_messages (user_id, role, text, difficulty) VALUES (?, 'assistant', ?, ?)`,
                     [userId, replyText, difficulty],
                     (err2) => {
-                        if (err2) return res.status(500).json({ error: 'Failed to save message.' });
+                        if (err2) return res.status(500).json({ error: '대화를 저장하지 못했어요.' });
 
                         const finish = () => {
                             db.get('SELECT gold FROM users WHERE id = ?', [userId], (err3, row) => {
-                                if (err3 || !row) return res.status(500).json({ error: 'Failed to load gold.' });
+                                if (err3 || !row) return res.status(500).json({ error: '골드를 불러오지 못했어요.' });
                                 return res.json({
                                     transcript: transcriptText,
                                     replyText,
@@ -496,7 +496,7 @@ router.post('/english-talk', requireAuth, upload.single('audio'), async (req, re
 
                         if (!awardedGold) return finish();
                         db.run('UPDATE users SET gold = gold + ? WHERE id = ?', [awardedGold, userId], (err4) => {
-                            if (err4) return res.status(500).json({ error: 'Failed to update gold.' });
+                            if (err4) return res.status(500).json({ error: '골드를 저장하지 못했어요.' });
                             finish();
                         });
                     }
@@ -505,7 +505,7 @@ router.post('/english-talk', requireAuth, upload.single('audio'), async (req, re
         );
     } catch (err) {
         console.error('AI english-talk error:', err);
-        return res.status(500).json({ error: 'Failed to process request.' });
+        return res.status(500).json({ error: '요청을 처리하지 못했어요. 다시 해 주세요.' });
     }
 });
 

@@ -24,13 +24,13 @@ router.post('/daily-bonus', requireAuth, (req, res) => {
       (err, row) => {
         if (err) {
           db.run('ROLLBACK');
-          return res.status(500).json({ error: 'Failed to check daily bonus.' });
+          return res.status(500).json({ error: '오늘의 선물을 확인하지 못했어요.' });
         }
 
         if (row) {
           db.run('ROLLBACK');
           return db.get('SELECT gold FROM users WHERE id = ?', [userId], (err2, user) => {
-            if (err2 || !user) return res.status(500).json({ error: 'Failed to load gold.' });
+            if (err2 || !user) return res.status(500).json({ error: '골드를 불러오지 못했어요.' });
             res.json({ alreadyClaimed: true, gold: Number(user.gold || 0), amount: 0, day });
           });
         }
@@ -41,19 +41,19 @@ router.post('/daily-bonus', requireAuth, (req, res) => {
           (err3) => {
             if (err3) {
               db.run('ROLLBACK');
-              return res.status(500).json({ error: 'Failed to claim daily bonus.' });
+              return res.status(500).json({ error: '오늘의 선물을 받지 못했어요.' });
             }
 
             db.run('UPDATE users SET gold = gold + ? WHERE id = ?', [amount, userId], (err4) => {
               if (err4) {
                 db.run('ROLLBACK');
-                return res.status(500).json({ error: 'Failed to add gold.' });
+                return res.status(500).json({ error: '골드를 넣지 못했어요.' });
               }
 
               db.run('COMMIT', (err5) => {
-                if (err5) return res.status(500).json({ error: 'Failed to finalize daily bonus.' });
+                if (err5) return res.status(500).json({ error: '오늘의 선물을 받지 못했어요.' });
                 db.get('SELECT gold FROM users WHERE id = ?', [userId], (err6, user) => {
-                  if (err6 || !user) return res.status(500).json({ error: 'Failed to load gold.' });
+                  if (err6 || !user) return res.status(500).json({ error: '골드를 불러오지 못했어요.' });
                   res.json({ alreadyClaimed: false, gold: Number(user.gold || 0), amount, day });
                 });
               });

@@ -48,7 +48,7 @@ const apiLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
-        res.status(429).json({ error: 'Too many requests. Please slow down.' });
+        res.status(429).json({ error: '너무 빨라요! 잠깐 쉬었다가 해 주세요.' });
     },
 });
 
@@ -58,7 +58,7 @@ const aiLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
-        res.status(429).json({ error: 'Too many AI requests. Please take a short break.' });
+        res.status(429).json({ error: 'AI와 너무 많이 이야기했어요. 잠깐 쉬었다 해요.' });
     },
 });
 
@@ -70,6 +70,7 @@ const parentRoutes = require('./routes/parent');
 const aiRoutes = require('./routes/ai');
 const storeRoutes = require('./routes/store');
 const rewardsRoutes = require('./routes/rewards');
+const roomRoutes = require('./routes/room');
 
 app.use((req, res, next) => {
     const id = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
@@ -105,6 +106,7 @@ app.use('/api/v1/parent', parentRoutes);
 app.use('/api/v1/ai', aiLimiter, aiRoutes);
 app.use('/api/v1/store', storeRoutes);
 app.use('/api/v1/rewards', rewardsRoutes);
+app.use('/api/v1/room', roomRoutes);
 
 app.get('/api/v1/health', (req, res) => {
     db.get('SELECT 1 as ok', [], (err, row) => {
@@ -123,7 +125,7 @@ app.use((err, req, res, next) => {
         return res.status(403).json({ error: err.message, requestId: req.id });
     }
     console.error('Unhandled error:', err);
-    return res.status(500).json({ error: 'Internal server error', requestId: req.id });
+    return res.status(500).json({ error: '서버에 문제가 생겼어요. 잠시 후 다시 해 주세요.', requestId: req.id });
 });
 
 // On Vercel the platform owns the HTTP server and just calls this module as

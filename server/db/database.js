@@ -228,6 +228,14 @@ const initDB = () => {
       FOREIGN KEY(user_id) REFERENCES users(id)
     )`);
 
+        // My Room layout (one JSON document per user)
+        db.run(`CREATE TABLE IF NOT EXISTS user_rooms (
+      user_id INTEGER PRIMARY KEY,
+      layout_json TEXT NOT NULL,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(user_id) REFERENCES users(id)
+    )`);
+
         // `tail` at this point covers exactly the statements enqueued above;
         // log after they've actually settled instead of right after enqueueing.
         // (Individual failures are reported by reportUnhandled(); the queue

@@ -17,10 +17,12 @@ import StoryLand from './pages/StoryLand';
 import VideoLand from './pages/VideoLand';
 import EnglishTalk from './pages/EnglishTalk';
 import ProtectedRoute from './components/ProtectedRoute';
+import UpdateChecker from './components/UpdateChecker';
 
 const App = () => {
   return (
     <Router>
+      <UpdateChecker />
       <Routes>
         <Route path="/login" element={<Login />} />
 

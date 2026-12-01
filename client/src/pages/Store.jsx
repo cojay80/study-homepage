@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ShoppingBag, Coins, Check, Sparkles, Search, X } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -19,6 +19,12 @@ const CATEGORIES = [
   { id: 'wallpaper', name: '벽지', icon: '🧱' },
 ];
 
+const TYPE_LABEL = Object.fromEntries(CATEGORIES.filter((c) => c.id !== 'all').map((c) => [c.id, c.name]));
+
+// Cards are revealed in pages as the kid scrolls, so opening '전체' doesn't
+// mount hundreds of animated cards at once on a phone.
+const PAGE_SIZE = 30;
+
 const Store = () => {
   const navigate = useNavigate();
   const [gold, setGold] = useState(0);
@@ -32,6 +38,8 @@ const Store = () => {
   const [hideOwned, setHideOwned] = useState(false);
 
   const ownedSet = useMemo(() => new Set(inventory), [inventory]);
+  const [shownCount, setShownCount] = useState(PAGE_SIZE);
+  const sentinelRef = useRef(null);
 
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -42,6 +50,24 @@ const Store = () => {
       return true;
     });
   }, [items, category, search, hideOwned, ownedSet]);
+
+  // Start from the top page again whenever the filter changes.
+  useEffect(() => {
+    setShownCount(PAGE_SIZE);
+  }, [category, search, hideOwned]);
+
+  const shownItems = useMemo(() => visibleItems.slice(0, shownCount), [visibleItems, shownCount]);
+  const hasMore = shownCount < visibleItems.length;
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return undefined;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) setShownCount((n) => n + PAGE_SIZE);
+    }, { rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMore, shownItems.length]);
 
   useEffect(() => {
     let mounted = true;
@@ -56,10 +82,10 @@ const Store = () => {
         ]);
 
         const itemsBody = await itemsRes.json().catch(() => ({}));
-        if (!itemsRes.ok) throw new Error(itemsBody.error || 'Failed to load store items.');
+        if (!itemsRes.ok) throw new Error(itemsBody.error || '상점 물건을 불러오지 못했어요.');
 
         const meBody = await meRes.json().catch(() => ({}));
-        if (!meRes.ok) throw new Error(meBody.error || 'Failed to load your data.');
+        if (!meRes.ok) throw new Error(meBody.error || '내 정보를 불러오지 못했어요.');
 
         if (!mounted) return;
         setItems(Array.isArray(itemsBody.items) ? itemsBody.items : []);
@@ -67,7 +93,7 @@ const Store = () => {
         setInventory(Array.isArray(meBody.inventory) ? meBody.inventory.map((x) => x.itemId) : []);
       } catch (e) {
         if (!mounted) return;
-        setError(e?.message || 'Something went wrong.');
+        setError(e?.message || '문제가 생겼어요. 잠시 후 다시 해 주세요.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -87,12 +113,12 @@ const Store = () => {
         json: { itemId: item.id },
       });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Purchase failed.');
+      if (!res.ok) throw new Error(body.error || '사지 못했어요. 다시 해 주세요.');
 
       setGold(Number(body.gold || 0));
       setInventory(Array.isArray(body.inventory) ? body.inventory.map((x) => x.itemId) : []);
     } catch (e) {
-      setError(e?.message || 'Purchase failed.');
+      setError(e?.message || '사지 못했어요. 다시 해 주세요.');
     } finally {
       setBuyingItemId(null);
     }
@@ -162,7 +188,7 @@ const Store = () => {
       </div>
 
       <div className="max-w-4xl mx-auto p-8 pt-5">
-        {loading && <div className="text-center text-gray-500 font-body animate-pulse">Loading...</div>}
+        {loading && <div className="text-center text-gray-500 font-body animate-pulse">불러오는 중...</div>}
         {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl p-3 font-body mb-4">{error}</div>}
 
         {!loading && (
@@ -178,7 +204,7 @@ const Store = () => {
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-          {visibleItems.map((item) => {
+          {shownItems.map((item) => {
             const isOwned = ownedSet.has(item.id);
             const isBuying = buyingItemId === item.id;
             return (
@@ -208,12 +234,23 @@ const Store = () => {
                 )}
 
                 <div className="absolute top-4 right-4 bg-gray-100 px-2 py-1 rounded text-xs text-gray-500 font-bold">
-                  {item.type}
+                  {TYPE_LABEL[item.type] || item.type}
                 </div>
               </MotionDiv>
             );
           })}
         </div>
+
+        {hasMore && (
+          <div ref={sentinelRef} className="flex justify-center pt-8">
+            <button
+              onClick={() => setShownCount((n) => n + PAGE_SIZE)}
+              className="bg-white text-orange-600 px-6 py-3 rounded-full font-bold shadow-md hover:bg-orange-50"
+            >
+              더 보기 ({visibleItems.length - shownCount}개 남음)
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

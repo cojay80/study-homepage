@@ -57,9 +57,9 @@ router.post('/verify-pin', requireAuth, (req, res) => {
 
     db.get('SELECT id, username, parent_pin FROM users WHERE id = ?', [userId], (err, user) => {
         if (err) return res.status(500).json({ error: err.message });
-        if (!user) return res.status(404).json({ error: 'User not found.' });
+        if (!user) return res.status(404).json({ error: '사용자를 찾을 수 없어요.' });
         const saved = String(user.parent_pin || '').trim();
-        if (!saved) return res.status(400).json({ error: 'Parent PIN is not set for this account.' });
+        if (!saved) return res.status(400).json({ error: '부모 PIN이 아직 설정되지 않았어요.' });
         const isBcryptHash = saved.startsWith('$2a$') || saved.startsWith('$2b$') || saved.startsWith('$2y$');
         let ok = false;
         if (isBcryptHash) {
@@ -72,7 +72,7 @@ router.post('/verify-pin', requireAuth, (req, res) => {
                 db.run('UPDATE users SET parent_pin = ? WHERE id = ?', [upgraded, user.id]);
             }
         }
-        if (!ok) return res.status(401).json({ error: 'Invalid PIN.' });
+        if (!ok) return res.status(403).json({ error: 'PIN이 맞지 않아요.' });
 
         const token = signParentToken(user);
         res.json({ token });
@@ -91,17 +91,17 @@ router.post('/set-pin', requireAuth, (req, res) => {
 
     db.get('SELECT id, username, password_hash, parent_pin FROM users WHERE id = ?', [userId], (err, user) => {
         if (err) return res.status(500).json({ error: err.message });
-        if (!user) return res.status(404).json({ error: 'User not found.' });
+        if (!user) return res.status(404).json({ error: '사용자를 찾을 수 없어요.' });
         const currentPin = String(user.parent_pin || '').trim();
-        if (currentPin) return res.status(400).json({ error: 'Parent PIN is already set.' });
+        if (currentPin) return res.status(400).json({ error: '부모 PIN이 이미 설정되어 있어요.' });
 
         const storedHash = String(user.password_hash || '');
         const ok = bcrypt.compareSync(password, storedHash);
-        if (!ok) return res.status(401).json({ error: 'Invalid password.' });
+        if (!ok) return res.status(403).json({ error: '비밀번호가 맞지 않아요.' });
 
         const hashed = bcrypt.hashSync(newPin, 10);
         db.run('UPDATE users SET parent_pin = ? WHERE id = ?', [hashed, userId], (err2) => {
-            if (err2) return res.status(500).json({ error: 'Failed to set PIN.' });
+            if (err2) return res.status(500).json({ error: 'PIN을 설정하지 못했어요.' });
             res.json({ success: true });
         });
     });
@@ -120,15 +120,15 @@ router.put('/change-pin', requireParent, (req, res) => {
     db.get('SELECT parent_pin FROM users WHERE id = ?', [userId], (err, user) => {
         if (err) return res.status(500).json({ error: err.message });
         const saved = String(user?.parent_pin || '').trim();
-        if (!saved) return res.status(400).json({ error: 'Parent PIN is not set.' });
+        if (!saved) return res.status(400).json({ error: '부모 PIN이 아직 설정되지 않았어요.' });
 
         const isBcryptHash = saved.startsWith('$2a$') || saved.startsWith('$2b$') || saved.startsWith('$2y$');
         const ok = isBcryptHash ? bcrypt.compareSync(oldPin, saved) : saved === oldPin;
-        if (!ok) return res.status(401).json({ error: 'Invalid PIN.' });
+        if (!ok) return res.status(403).json({ error: 'PIN이 맞지 않아요.' });
 
         const hashed = bcrypt.hashSync(newPin, 10);
         db.run('UPDATE users SET parent_pin = ? WHERE id = ?', [hashed, userId], (err2) => {
-            if (err2) return res.status(500).json({ error: 'Failed to change PIN.' });
+            if (err2) return res.status(500).json({ error: 'PIN을 바꾸지 못했어요.' });
             res.json({ success: true });
         });
     });
@@ -141,7 +141,7 @@ router.get('/settings', requireParent, async (req, res) => {
         const settings = await getUserSettings(userId);
         res.json(settings);
     } catch (err) {
-        res.status(500).json({ error: 'Failed to fetch settings.' });
+        res.status(500).json({ error: '설정을 불러오지 못했어요.' });
     }
 });
 
@@ -158,7 +158,7 @@ router.put('/settings', requireParent, (req, res) => {
          ON CONFLICT(user_id) DO UPDATE SET daily_limit_minutes = excluded.daily_limit_minutes, updated_at = CURRENT_TIMESTAMP`,
         [userId, dailyLimitMinutes],
         (err) => {
-            if (err) return res.status(500).json({ error: 'Failed to update settings.' });
+            if (err) return res.status(500).json({ error: '설정을 저장하지 못했어요.' });
             res.json({ success: true, dailyLimitMinutes });
         }
     );
@@ -230,7 +230,7 @@ router.get('/ai-report', requireParent, async (req, res) => {
                AND date(created_at) = date('now')`,
             [userId],
             (err0, usageRow) => {
-                if (err0) return res.status(500).json({ error: 'Failed to fetch AI usage.' });
+                if (err0) return res.status(500).json({ error: 'AI 사용 기록을 불러오지 못했어요.' });
 
                 db.all(
                     `SELECT provider, model,
@@ -242,7 +242,7 @@ router.get('/ai-report', requireParent, async (req, res) => {
                      GROUP BY provider, model`,
                     [userId],
                     (errCover, coverRows) => {
-                        if (errCover) return res.status(500).json({ error: 'Failed to fetch AI usage.' });
+                        if (errCover) return res.status(500).json({ error: 'AI 사용 기록을 불러오지 못했어요.' });
 
                         const configured = isPricingConfigured();
                         let costTodayUsd = 0;
@@ -270,7 +270,7 @@ router.get('/ai-report', requireParent, async (req, res) => {
                      LIMIT 20`,
                     [userId],
                     (err, rows) => {
-                        if (err) return res.status(500).json({ error: 'Failed to fetch AI messages.' });
+                        if (err) return res.status(500).json({ error: 'AI 대화 기록을 불러오지 못했어요.' });
                         res.json({
                             usage: {
                                 dailyLimitMinutes: settings.dailyLimitMinutes,
@@ -296,7 +296,7 @@ router.get('/ai-report', requireParent, async (req, res) => {
         );
     } catch (err) {
         console.error('Parent ai-report error:', err);
-        res.status(500).json({ error: 'Failed to fetch AI report.' });
+        res.status(500).json({ error: 'AI 리포트를 불러오지 못했어요.' });
     }
 });
 
@@ -319,7 +319,7 @@ router.get('/ai-cost', requireParent, (req, res) => {
          ORDER BY provider ASC, model ASC`,
         [userId, month],
         (err, rows) => {
-            if (err) return res.status(500).json({ error: 'Failed to fetch monthly usage.' });
+            if (err) return res.status(500).json({ error: '월간 사용량을 불러오지 못했어요.' });
 
             const byModel = (rows || []).map((r) => ({
                 provider: r.provider,
@@ -361,7 +361,7 @@ router.get('/ai-cost', requireParent, (req, res) => {
                  ORDER BY day ASC, provider ASC, model ASC`,
                 [userId, month],
                 (err2, dailyRows) => {
-                    if (err2) return res.status(500).json({ error: 'Failed to fetch daily usage.' });
+                    if (err2) return res.status(500).json({ error: '일간 사용량을 불러오지 못했어요.' });
 
                     const dayMap = new Map();
                     for (const d of dailyRows || []) {
@@ -411,7 +411,7 @@ router.get('/ai-cost', requireParent, (req, res) => {
 
 router.post('/ai-summary', requireParent, (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) return res.status(500).json({ error: 'GEMINI_API_KEY is not set.' });
+    if (!apiKey) return res.status(500).json({ error: 'AI 설정이 아직 안 되어 있어요. (GEMINI_API_KEY)' });
 
     const userId = Number(req.auth.sub);
     const day = String(req.body?.day || '').trim() || new Date().toISOString().slice(0, 10);
@@ -420,7 +420,7 @@ router.post('/ai-summary', requireParent, (req, res) => {
         'SELECT summary_kr, summary_en, new_words_json, created_at FROM ai_daily_summaries WHERE user_id = ? AND day = ?',
         [userId, day],
         async (err, cached) => {
-            if (err) return res.status(500).json({ error: 'Failed to read cache.' });
+            if (err) return res.status(500).json({ error: '저장된 요약을 불러오지 못했어요.' });
             if (cached && req.body?.force !== true) {
                 return res.json({
                     day,
@@ -441,9 +441,9 @@ router.post('/ai-summary', requireParent, (req, res) => {
                  LIMIT 80`,
                 [userId, day],
                 async (err2, rows) => {
-                    if (err2) return res.status(500).json({ error: 'Failed to fetch messages.' });
+                    if (err2) return res.status(500).json({ error: '대화 기록을 불러오지 못했어요.' });
                     const msgs = rows || [];
-                    if (msgs.length === 0) return res.status(400).json({ error: 'No AI messages for that day.' });
+                    if (msgs.length === 0) return res.status(400).json({ error: '그날은 AI 대화 기록이 없어요.' });
 
                     try {
                         const genAI = new GoogleGenerativeAI(apiKey);
@@ -470,14 +470,14 @@ router.post('/ai-summary', requireParent, (req, res) => {
                         try {
                             parsed = JSON.parse(text);
                         } catch {
-                            return res.status(500).json({ error: 'Failed to parse summary JSON.' });
+                            return res.status(500).json({ error: '요약을 만들지 못했어요. 다시 시도해 주세요.' });
                         }
 
                         const summaryKr = String(parsed?.summary_kr || '').trim();
                         const summaryEn = String(parsed?.summary_en || '').trim();
                         const newWords = Array.isArray(parsed?.new_words) ? parsed.new_words : [];
                         if (!summaryKr || !summaryEn || newWords.length === 0) {
-                            return res.status(500).json({ error: 'Summary JSON missing fields.' });
+                            return res.status(500).json({ error: '요약을 만들지 못했어요. 다시 시도해 주세요.' });
                         }
 
                         const newWordsJson = JSON.stringify(newWords.slice(0, 8));
@@ -487,13 +487,13 @@ router.post('/ai-summary', requireParent, (req, res) => {
                              ON CONFLICT(user_id, day) DO UPDATE SET summary_kr = excluded.summary_kr, summary_en = excluded.summary_en, new_words_json = excluded.new_words_json, created_at = CURRENT_TIMESTAMP`,
                             [userId, day, summaryKr, summaryEn, newWordsJson],
                             (err3) => {
-                                if (err3) return res.status(500).json({ error: 'Failed to save summary.' });
+                                if (err3) return res.status(500).json({ error: '요약을 저장하지 못했어요.' });
                                 res.json({ day, cached: false, summary_kr: summaryKr, summary_en: summaryEn, newWords: JSON.parse(newWordsJson) });
                             }
                         );
                     } catch (e) {
                         console.error('ai-summary error:', e);
-                        res.status(500).json({ error: 'Failed to generate summary.' });
+                        res.status(500).json({ error: '요약을 만들지 못했어요.' });
                     }
                 }
             );

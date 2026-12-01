@@ -9,12 +9,12 @@ router.post('/register', (req, res) => {
     const { username, password, parent_pin, invite_code } = req.body;
 
     if (!username || !password) {
-        return res.status(400).json({ error: 'Username and password are required.' });
+        return res.status(400).json({ error: '아이디와 비밀번호를 입력해 주세요.' });
     }
 
     const requiredCode = process.env.REGISTRATION_CODE;
     if (requiredCode && invite_code !== requiredCode) {
-        return res.status(403).json({ error: 'Invalid invite code.' });
+        return res.status(403).json({ error: '초대 코드가 맞지 않아요.' });
     }
 
     const password_hash = bcrypt.hashSync(password, 10);
@@ -25,7 +25,7 @@ router.post('/register', (req, res) => {
     db.run(sql, [username, password_hash, parent_pin_hash], function (err) {
         if (err) {
             if (err.message.includes('UNIQUE constraint failed')) {
-                return res.status(400).json({ error: 'Username already exists.' });
+                return res.status(400).json({ error: '이미 있는 아이디예요. 다른 아이디를 써 주세요.' });
             }
             return res.status(500).json({ error: err.message });
         }
@@ -50,7 +50,7 @@ router.post('/login', (req, res) => {
             return res.status(500).json({ error: err.message });
         }
         if (!user) {
-            return res.status(401).json({ error: 'Invalid credentials.' });
+            return res.status(401).json({ error: '아이디나 비밀번호가 맞지 않아요.' });
         }
 
         const storedHash = String(user.password_hash || '');
@@ -68,7 +68,7 @@ router.post('/login', (req, res) => {
             }
         }
 
-        if (!ok) return res.status(401).json({ error: 'Invalid credentials.' });
+        if (!ok) return res.status(401).json({ error: '아이디나 비밀번호가 맞지 않아요.' });
 
         // Ensure default settings row exists
         db.run('INSERT OR IGNORE INTO user_settings (user_id) VALUES (?)', [user.id]);
@@ -90,7 +90,7 @@ router.get('/me', requireAuth, (req, res) => {
     const userId = Number(req.auth.sub);
     db.get('SELECT id, username, gold, created_at FROM users WHERE id = ?', [userId], (err, user) => {
         if (err) return res.status(500).json({ error: err.message });
-        if (!user) return res.status(404).json({ error: 'User not found.' });
+        if (!user) return res.status(404).json({ error: '사용자를 찾을 수 없어요.' });
         res.json({ user });
     });
 });
