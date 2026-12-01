@@ -28,3 +28,7 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# DB backups (contain real user data) and local tool settings
+server/backups/
+.claude/
