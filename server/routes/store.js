@@ -68,14 +68,12 @@ router.post('/buy', requireAuth, (req, res) => {
 
     db.get('SELECT gold FROM users WHERE id = ?', [userId], (err, user) => {
       if (err || !user) {
-        db.run('ROLLBACK');
-        return res.status(500).json({ error: '내 정보를 불러오지 못했어요.' });
+        return db.run('ROLLBACK', () => res.status(500).json({ error: '내 정보를 불러오지 못했어요.' }));
       }
 
       const gold = Number(user.gold || 0);
       if (gold < item.price) {
-        db.run('ROLLBACK');
-        return res.status(400).json({ error: '골드가 부족해요. 공부해서 골드를 모아 봐요!' });
+        return db.run('ROLLBACK', () => res.status(400).json({ error: '골드가 부족해요. 공부해서 골드를 모아 봐요!' }));
       }
 
       db.get(
@@ -83,19 +81,16 @@ router.post('/buy', requireAuth, (req, res) => {
         [userId, itemId],
         (err2, ownedRow) => {
           if (err2) {
-            db.run('ROLLBACK');
-            return res.status(500).json({ error: '가방을 확인하지 못했어요.' });
+            return db.run('ROLLBACK', () => res.status(500).json({ error: '가방을 확인하지 못했어요.' }));
           }
 
           if (ownedRow) {
-            db.run('ROLLBACK');
-            return res.status(400).json({ error: '이미 갖고 있는 물건이에요.' });
+            return db.run('ROLLBACK', () => res.status(400).json({ error: '이미 갖고 있는 물건이에요.' }));
           }
 
           db.run('UPDATE users SET gold = gold - ? WHERE id = ?', [item.price, userId], (err3) => {
             if (err3) {
-              db.run('ROLLBACK');
-              return res.status(500).json({ error: '골드를 저장하지 못했어요.' });
+              return db.run('ROLLBACK', () => res.status(500).json({ error: '골드를 저장하지 못했어요.' }));
             }
 
             db.run(
@@ -103,8 +98,7 @@ router.post('/buy', requireAuth, (req, res) => {
               [userId, itemId],
               (err4) => {
                 if (err4) {
-                  db.run('ROLLBACK');
-                  return res.status(500).json({ error: '물건을 저장하지 못했어요.' });
+                  return db.run('ROLLBACK', () => res.status(500).json({ error: '물건을 저장하지 못했어요.' }));
                 }
 
                 db.run('COMMIT', (err5) => {

@@ -12,6 +12,8 @@ const dbFile = path.join(os.tmpdir(), `mlk-test-${process.pid}-${Date.now()}.db`
 process.env.TURSO_DATABASE_URL = `file:${dbFile}`;
 delete process.env.TURSO_AUTH_TOKEN;
 process.env.JWT_SECRET = 'test-secret';
+// Short so the abandoned-transaction test below doesn't have to wait 15s.
+process.env.DB_TX_MAX_MS = '400';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -193,4 +195,31 @@ test('부모 PIN을 틀려도 로그아웃(401)되지 않고 403이 온다', asy
   assert.equal(wrong.status, 403);
   const right = await api(u.token)('POST', '/api/v1/parent/verify-pin', { pin: '1234' });
   assert.equal(right.status, 200, JSON.stringify(right.body));
+});
+
+test('끝내지 않은 트랜잭션은 자동으로 버려지고, 그 COMMIT은 실패한다', async () => {
+  // A transaction left open holds the database-wide write lock; on Turso
+  // that froze every cold start (and so the whole site). It must be dropped.
+  const u = await makeUser('orphan', 50);
+  await q('run', 'BEGIN IMMEDIATE TRANSACTION');
+  await q('run', 'UPDATE users SET gold = 999 WHERE id = ?', [u.id]);
+  await new Promise((r) => setTimeout(r, 700)); // > DB_TX_MAX_MS
+
+  await assert.rejects(q('run', 'COMMIT'), (err) => err.code === 'DB_TX_ABANDONED');
+  assert.equal(await goldOf(u.id), 50); // the half-done write was not saved
+
+  // ...and normal writes work again afterwards.
+  await q('run', 'UPDATE users SET gold = 60 WHERE id = ?', [u.id]);
+  assert.equal(await goldOf(u.id), 60);
+});
+
+test('상점: 골드가 부족해 취소된 뒤에도 바로 다음 구매가 된다', async () => {
+  // The "not enough gold" reply used to go out before its ROLLBACK ran.
+  const u = await makeUser('poorthenrich', 0);
+  const call = api(u.token);
+  assert.equal((await call('POST', '/api/v1/store/buy', { itemId: pricedItem.id })).status, 400);
+  await q('run', 'UPDATE users SET gold = ? WHERE id = ?', [pricedItem.price, u.id]);
+  const ok = await call('POST', '/api/v1/store/buy', { itemId: pricedItem.id });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(await goldOf(u.id), 0);
 });

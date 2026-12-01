@@ -23,8 +23,7 @@ router.post('/daily-bonus', requireAuth, (req, res) => {
       [userId, day],
       (err, row) => {
         if (err) {
-          db.run('ROLLBACK');
-          return res.status(500).json({ error: '오늘의 선물을 확인하지 못했어요.' });
+          return db.run('ROLLBACK', () => res.status(500).json({ error: '오늘의 선물을 확인하지 못했어요.' }));
         }
 
         if (row) {
@@ -40,14 +39,12 @@ router.post('/daily-bonus', requireAuth, (req, res) => {
           [userId, day],
           (err3) => {
             if (err3) {
-              db.run('ROLLBACK');
-              return res.status(500).json({ error: '오늘의 선물을 받지 못했어요.' });
+              return db.run('ROLLBACK', () => res.status(500).json({ error: '오늘의 선물을 받지 못했어요.' }));
             }
 
             db.run('UPDATE users SET gold = gold + ? WHERE id = ?', [amount, userId], (err4) => {
               if (err4) {
-                db.run('ROLLBACK');
-                return res.status(500).json({ error: '골드를 넣지 못했어요.' });
+                return db.run('ROLLBACK', () => res.status(500).json({ error: '골드를 넣지 못했어요.' }));
               }
 
               db.run('COMMIT', (err5) => {
